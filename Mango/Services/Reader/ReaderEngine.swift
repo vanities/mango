@@ -20,6 +20,9 @@ final class ReaderEngine {
     private(set) var openError: String?
     /// Which page group (page or spread) is on screen.
     var groupIndex = 0 { didSet { onGroupChanged() } }
+    /// The group a swipe has carried the pager to, before it comes to rest and becomes
+    /// `groupIndex`. Only the counter shows it, so it keeps up with a run of quick swipes.
+    var passingGroup: Int?
     private(set) var groups: [[Int]] = []
     private(set) var widePages: Set<Int> = []
 
@@ -155,7 +158,9 @@ final class ReaderEngine {
     /// Shows the controls and restarts the countdown to hiding them. Called on open and on
     /// every control interaction, so the chrome never vanishes mid-drag.
     func keepControlsAwake(for seconds: Double = 4.5) {
-        showsControls = true
+        // In an animation, as hiding is: shown without one, the controls came at once and the
+        // iPad's status bar (which comes with them) half a second later.
+        if !showsControls { withAnimation(.smooth(duration: 0.25)) { showsControls = true } }
         hideControlsTask?.cancel()
         hideControlsTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(seconds))
@@ -175,6 +180,12 @@ final class ReaderEngine {
 
     /// The page the reader is actually looking at — the first of the group.
     var currentPage: Int { groups.indices.contains(groupIndex) ? (groups[groupIndex].first ?? 0) : 0 }
+
+    /// The page for the counter: where a swipe has got to, else the current page.
+    var shownPage: Int {
+        guard let group = passingGroup, groups.indices.contains(group) else { return currentPage }
+        return groups[group].first ?? 0
+    }
 
     var progressFraction: Double {
         pageCount > 1 ? Double(currentPage) / Double(pageCount - 1) : 0
