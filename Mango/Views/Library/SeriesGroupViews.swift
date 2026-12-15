@@ -26,7 +26,7 @@ struct GroupCardView: View {
                     .padding(6)
                     .besideVerticalBar(alignment: .trailing)
             }
-            Group {
+            VStack(alignment: .leading, spacing: 6) {
                 Text(group.name)
                     .font(.caption.weight(.semibold))
                     .lineLimit(2, reservesSpace: true)
