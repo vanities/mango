@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import os
 import XCTest
 @testable import Mango
 
@@ -79,6 +80,21 @@ final class PageGridTests: XCTestCase {
         }
         let reads = await holding.gridReadsStarted
         XCTAssertEqual(reads, onScreen.count, "one read per cell still on screen, none for the rest")
+    }
+
+    /// The flick test parks forty requests at a gate. Opened, the gate let through only the requests
+    /// already parked, so one the scheduler started late parked for good: on the hosted runner the
+    /// flick test failed and then hung until the job timed out (2026-12-05 and twice on 2026-12-15).
+    func testTheGateLetsThroughARequestThatArrivesAfterItOpened() async throws {
+        let gate = Gate()
+        await gate.open()
+        let through = OSAllocatedUnfairLock(initialState: false)
+        Task {
+            await gate.wait()
+            through.withLock { $0 = true }
+        }
+        let passed = try await settle(until: { through.withLock { $0 } })
+        XCTAssertTrue(passed, "a request that reaches an open gate must not wait")
     }
 
     /// Even with every cell on screen, a flick must not put forty reads on one serialized
@@ -234,15 +250,19 @@ actor HoldingReader: RandomAccessReader {
 /// Parks requests until the test is ready, so cancellation is in place before any of them reaches
 /// the loader.
 actor Gate {
+    private var isOpen = false
     private var waiters: [CheckedContinuation<Void, Never>] = []
 
     func wait() async {
+        // Nothing resumes a request that parks after `open()`, so one that arrives late goes through.
+        if isOpen { return }
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
             waiters.append(continuation)
         }
     }
 
     func open() {
+        isOpen = true
         for continuation in waiters { continuation.resume() }
         waiters.removeAll()
     }
