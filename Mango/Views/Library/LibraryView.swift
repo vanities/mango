@@ -130,12 +130,14 @@ struct LibraryView: View {
     private var shelfList: some View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 20) {
-                mediumPicker
+                mediumPicker.clearOfVerticalBar()
                 continueRow
-                if settings.libraryLayout == .grid { grid } else { list }
+                if settings.libraryLayout == .grid { grid } else { list.clearOfVerticalBar() }
             }
             .padding(.vertical, 8)
         }
+        // Covers run under the Duo's vertical bar; the picker and the text rows stay beside it.
+        .runsUnderVerticalBar()
         .onScrollPhaseChange { _, phase in
             if phase != .idle { library.noteHiddenActivity() }
         }
@@ -149,6 +151,8 @@ struct LibraryView: View {
                 Text("Continue Reading")
                     .font(.headline)
                     .padding(.horizontal)
+                    // A heading starts under the bar in a right-to-left layout.
+                    .clearOfVerticalBar()
                 ScrollView(.horizontal) {
                     HStack(alignment: .top, spacing: 14) {
                         ForEach(inProgress.prefix(12)) { comic in
@@ -160,6 +164,8 @@ struct LibraryView: View {
                         }
                     }
                     .padding(.horizontal)
+                    // Room to pull the last cover out from under the bar.
+                    .clearOfVerticalBar()
                 }
                 .scrollIndicators(.hidden)
             }
@@ -172,18 +178,21 @@ struct LibraryView: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: coverWidth.min, maximum: coverWidth.max), spacing: 16)], spacing: 22) {
-            ForEach(items) { item in
-                NavigationLink(value: item.id) {
-                    switch item {
-                    case .series(let shelf): SeriesCardView(series: shelf)
-                    case .group(let group): GroupCardView(group: group)
+        VerticalBarReader { bar in
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: bar.minimumCover(usual: coverWidth.min), maximum: coverWidth.max), spacing: 16)],
+                      spacing: 22) {
+                ForEach(items) { item in
+                    NavigationLink(value: item.id) {
+                        switch item {
+                        case .series(let shelf): SeriesCardView(series: shelf)
+                        case .group(let group): GroupCardView(group: group)
+                        }
                     }
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
             }
+            .padding(.horizontal)
         }
-        .padding(.horizontal)
     }
 
     private var list: some View {
@@ -261,10 +270,12 @@ struct SeriesCardView: View {
                 CoverView(coverID: series.coverID, title: series.name)
                 ReadBadge(finished: library.finishedCount(in: series), total: series.volumeCount)
                     .padding(6)
+                    .besideVerticalBar(alignment: .trailing)
             }
             Text(title ?? series.name)
                 .font(.caption)
                 .lineLimit(2, reservesSpace: true)
+                .besideVerticalBar()
         }
     }
 }

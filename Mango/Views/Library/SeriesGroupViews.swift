@@ -24,13 +24,17 @@ struct GroupCardView: View {
                     .padding(.vertical, 3)
                     .glassEffect(in: .capsule)
                     .padding(6)
+                    .besideVerticalBar(alignment: .trailing)
             }
-            Text(group.name)
-                .font(.caption.weight(.semibold))
-                .lineLimit(2, reservesSpace: true)
-            Text("\(group.members.count) series · \(group.volumeCount) books")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(group.name)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(2, reservesSpace: true)
+                Text("\(group.members.count) series · \(group.volumeCount) books")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
+            .besideVerticalBar()
         }
         .accessibilityElement(children: .combine)
     }
@@ -49,23 +53,29 @@ struct GroupDetailView: View {
 
     var body: some View {
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: sizeClass == .regular ? 150 : 104,
-                                                   maximum: sizeClass == .regular ? 200 : 140), spacing: 16)],
-                      spacing: 22) {
-                ForEach(members) { shelf in
-                    NavigationLink(value: shelf.id) {
-                        SeriesCardView(series: shelf, title: SeriesGrouping.shortName(of: shelf.name, in: group.name))
-                    }
-                    .buttonStyle(.plain)
-                    .contextMenu {
-                        Button("Remove From \(group.name)", systemImage: "square.stack.3d.up.slash") {
-                            library.setGroup("", for: shelf)
+            VerticalBarReader { bar in
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: bar.minimumCover(usual: sizeClass == .regular ? 150 : 104),
+                                                       maximum: sizeClass == .regular ? 200 : 140), spacing: 16)],
+                          spacing: 22) {
+                    ForEach(members) { shelf in
+                        NavigationLink(value: shelf.id) {
+                            SeriesCardView(series: shelf, title: SeriesGrouping.shortName(of: shelf.name, in: group.name))
+                        }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Remove From \(group.name)", systemImage: "square.stack.3d.up.slash") {
+                                library.setGroup("", for: shelf)
+                            }
                         }
                     }
                 }
+                .padding()
             }
-            .padding()
         }
+        // Closed, three covers already fit beside the Duo's bar: running under it would add no
+        // column, only widen them and put the third behind the bar's buttons. Open, the grid
+        // gains a sixth column.
+        .runsUnderVerticalBar(sizeClass == .regular)
         .overlay {
             if members.isEmpty {
                 ContentUnavailableView {
